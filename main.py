@@ -1,5 +1,6 @@
 import logging
 import os
+from datetime import datetime, timezone
 from statistics import mean
 
 from telegram import Update
@@ -11,77 +12,100 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+DISCLAIMER = (
+    "⚠️ این ربات آموزشی است. داده‌های نمونه، قیمت بازار نیستند و خروجی آن "
+    "توصیه سرمایه‌گذاری یا سفارش خریدوفروش محسوب نمی‌شود."
+)
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if update.message:
         await update.message.reply_text(
-            "سلام! به ربات آموزشی تحلیل بورس خوش آمدی. 📈\n\n"
-            "این نسخه فقط آموزشی و شبیه‌سازی است؛ قیمت زنده یا سفارش واقعی ارائه نمی‌کند.\n"
-            "برای راهنما /help را بفرست."
+            "سلام! به دستیار آموزشی بورس ایران خوش آمدی. 📈\n\n"
+            "برای دیدن امکانات /help را بفرست.\n\n" + DISCLAIMER
         )
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if update.message:
         await update.message.reply_text(
-            "دستورهای موجود:\n"
-            "/start - شروع ربات\n"
+            "📚 راهنمای ربات\n"
+            "/start - شروع\n"
+            "/help - راهنما\n"
             "/status - وضعیت سرویس\n"
-            "/demo - نمونه تحلیل با داده ساختگی\n"
-            "/analyze - راهنمای تحلیل نماد\n"
-            "/help - راهنما\n\n"
-            "مثال: /analyze فولاد"
+            "/market - وضعیت اتصال داده بازار\n"
+            "/analyze SYMBOL - راهنمای تحلیل یک نماد\n"
+            "/demo - نمونه محاسبات با داده ساختگی\n"
+            "/watchlist - فهرست پیگیری نمونه\n\n"
+            "مثال: /analyze فولاد\n\n" + DISCLAIMER
         )
 
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if update.message:
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         await update.message.reply_text(
-            "ربات روشن است. ✅\n"
+            "✅ ربات روشن است.\n"
             "حالت: آموزشی و آزمایشی\n"
-            "روش دریافت پیام: webhook\n"
-            "داده زنده: هنوز متصل نشده\n"
-            "معامله واقعی: غیرفعال"
+            "اتصال تلگرام: فعال\n"
+            "داده زنده بازار: هنوز پیکربندی نشده\n"
+            "معامله واقعی: غیرفعال\n"
+            f"زمان سرور: {now}"
         )
 
 
-async def analyze_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def market(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message:
+        await update.message.reply_text(
+            "📊 ماژول بازار\n"
+            "هنوز منبع معتبر قیمت و تاریخچه بازار متصل نشده است.\n"
+            "برای جلوگیری از نمایش قیمت ساختگی، فعلاً عددی گزارش نمی‌شود.\n\n"
+            + DISCLAIMER
+        )
+
+
+async def analyze(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
         return
     if not context.args:
-        await update.message.reply_text(
-            "نام نماد را بعد از دستور بنویس.\nمثال: /analyze فولاد\n"
-            "در این نسخه هنوز منبع قیمت زنده متصل نیست؛ این دستور فعلاً راهنمای آموزشی است."
-        )
+        await update.message.reply_text("نام نماد را وارد کن. نمونه: /analyze فولاد")
         return
     symbol = " ".join(context.args)
     await update.message.reply_text(
-        f"نماد درخواستی: {symbol}\n\n"
+        f"🔎 درخواست تحلیل آموزشی: {symbol}\n\n"
         "برای تحلیل معتبر باید داده تاریخی و به‌روز نماد دریافت شود. "
-        "اتصال داده بازار هنوز در این نسخه فعال نشده؛ بنابراین عدد یا سیگنال ساختگی نمایش نمی‌دهم."
+        "این اتصال هنوز پیکربندی نشده؛ بنابراین قیمت یا سیگنال حدسی نمایش نمی‌دهم.\n\n"
+        + DISCLAIMER
     )
 
 
 async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message:
         return
-    # Deliberately synthetic values: this is a teaching example, not market data.
+    # Synthetic values for demonstrating moving averages and RSI only.
     closes = [100, 101, 100, 102, 103, 102, 104, 105, 104, 106]
     short_ma = mean(closes[-3:])
     long_ma = mean(closes[-6:])
     changes = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
-    gains = [max(change, 0) for change in changes[-6:]]
-    losses = [abs(min(change, 0)) for change in changes[-6:]]
-    avg_gain = mean(gains)
-    avg_loss = mean(losses)
+    recent = changes[-6:]
+    avg_gain = mean(max(x, 0) for x in recent)
+    avg_loss = mean(abs(min(x, 0)) for x in recent)
     rsi = 100.0 if avg_loss == 0 else 100 - (100 / (1 + avg_gain / avg_loss))
     await update.message.reply_text(
         "🧪 نمونه آموزشی با داده کاملاً ساختگی\n"
         f"میانگین ۳ دوره‌ای: {short_ma:.2f}\n"
         f"میانگین ۶ دوره‌ای: {long_ma:.2f}\n"
         f"RSI نمونه: {rsi:.1f}\n\n"
-        "این اعداد مربوط به هیچ نماد واقعی نیستند و توصیه خرید یا فروش محسوب نمی‌شوند."
+        "این اعداد مربوط به هیچ نماد واقعی نیستند.\n" + DISCLAIMER
     )
+
+
+async def watchlist(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if update.message:
+        await update.message.reply_text(
+            "⭐ فهرست پیگیری هنوز خالی است.\n"
+            "ذخیره‌سازی پایدار فهرست و هشدارها در مرحله بعد اضافه می‌شود."
+        )
 
 
 def main() -> None:
@@ -101,8 +125,10 @@ def main() -> None:
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("status", status))
-    app.add_handler(CommandHandler("analyze", analyze_help))
+    app.add_handler(CommandHandler("market", market))
+    app.add_handler(CommandHandler("analyze", analyze))
     app.add_handler(CommandHandler("demo", demo))
+    app.add_handler(CommandHandler("watchlist", watchlist))
 
     logger.info("Starting Telegram webhook on port %s", port)
     app.run_webhook(
